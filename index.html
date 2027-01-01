@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMART NIMO CLIMATE</title>
+<style>
+body{margin:0;padding:15px;background:#101827;color:#fff;font-family:Tahoma,Arial,sans-serif}
+.c{max-width:430px;margin:auto}
+.h{text-align:center;font-size:22px;font-weight:bold;color:#38bdf8;margin:15px 0}
+.s{color:#94a3b8;font-size:12px}
+.k{background:#1e293b;border-radius:18px;padding:18px;margin-bottom:14px}
+.l{color:#94a3b8;text-align:center;font-size:14px;margin-bottom:10px}
+.t{text-align:center;font-size:44px;font-weight:bold;direction:ltr}
+.cur{color:#38bdf8}.set{color:#fbbf24}
+.b{display:flex;justify-content:center;gap:18px;margin-top:15px}
+button{border:none;border-radius:12px;color:#fff;font-size:22px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.plus{background:#16a34a;width:60px;height:50px}
+.minus{background:#dc2626;width:60px;height:50px}
+.m{display:flex;gap:10px}.m button{flex:1;padding:15px 4px;font-size:15px;background:#334155}
+.cool.sel{background:#0284c7}.heat.sel{background:#ea580c}
+.stop{width:100%;margin-top:10px;padding:12px;font-size:15px;background:#334155}
+.stop.sel{background:#64748b}
+.d{display:flex;justify-content:center;gap:10px;margin-top:18px;color:#cbd5e1}
+input{box-sizing:border-box;width:100%;background:#0f172a;border:1px solid #475569;color:#fff;border-radius:8px;padding:10px;font-size:15px;text-align:right;margin:5px 0 12px}
+input[type=number]{width:70px;text-align:center;margin:0}
+.st{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #334155}
+.st:last-child{border:none}
+.badge{padding:5px 12px;border-radius:18px;background:#334155;font-size:12px}
+.on{background:#166534;color:#bbf7d0}.off{background:#7f1d1d;color:#fecaca}
+.err{color:#f87171;text-align:center;margin-top:10px;font-size:12px}
+.w{width:100%;text-align:right}
+.f{color:#64748b;text-align:center;font-size:11px;padding:12px}
+.connect{width:100%;padding:12px;background:#0369a1;font-size:15px}
+.smallbtn{width:100%;padding:10px;background:#334155;font-size:14px;margin-top:6px}
+.hint{font-size:11px;line-height:1.9;color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="c">
+  <div class="h">SMART NIMO CLIMATE<div class="s">کنترل هوشمند داکت اسپلیت</div></div>
+
+  <div class="k">
+    <div class="l">اتصال اینترنتی به ترموستات</div>
+    <div class="s">نام کاربری پنل MQTT و رمز آن را وارد کنید.</div>
+    <input id="mqttUser" type="text" autocomplete="username" placeholder="MQTT Username" dir="ltr">
+    <input id="mqttPass" type="password" autocomplete="current-password" placeholder="MQTT Password" dir="ltr">
+    <button id="connectBtn" class="connect" onclick="connectMQTT()">اتصال</button>
+    <button id="disconnectBtn" class="smallbtn" onclick="disconnectMQTT()" disabled>قطع اتصال</button>
+    <div id="mqttInfo" class="hint" style="margin-top:8px;text-align:center">برای مشاهده وضعیت، ابتدا متصل شوید.</div>
+  </div>
+
+  <div class="k"><div class="l">دمای فعلی</div>
+    <div class="t cur" id="temp">--.-°C</div>
+  </div>
+
+  <div class="k"><div class="l">دمای تنظیمی</div>
+    <div class="t set" id="setTemp">--.-°C</div>
+    <div class="b">
+      <button class="minus cmd" onclick="changeSet(-0.5)" disabled>-</button>
+      <button class="plus cmd" onclick="changeSet(0.5)" disabled>+</button>
+    </div>
+    <div class="d"><span>اختلاف:</span>
+      <input id="diff" type="number" min="0.1" max="5" step="0.1" value="1.0" onchange="saveDiff()" disabled>
+      <span>°C</span>
+    </div>
+  </div>
+
+  <div class="k"><div class="l">حالت عملکرد</div>
+    <div class="m">
+      <button id="heat" class="heat cmd" onclick="setMode(2)" disabled>گرمایش</button>
+      <button id="cool" class="cool cmd" onclick="setMode(1)" disabled>سرمایش</button>
+    </div>
+    <button id="stop" class="stop cmd" onclick="setMode(0)" disabled>خاموش</button>
+  </div>
+
+  <div class="k">
+    <div class="st"><span>فن</span><span id="fan" class="badge">---</span></div>
+    <div class="st"><span>سنسور</span><span id="sensor" class="badge">---</span></div>
+    <div class="st"><span>وضعیت دستگاه</span><span id="connection" class="badge off">قطع</span></div>
+    <div class="st"><span>ارتباط MQTT</span><span id="broker" class="badge off">قطع</span></div>
+    <div id="error" class="err"></div>
+  </div>
+
+  <div class="k">
+    <div class="l">اطلاعات شبکه دستگاه</div>
+    <div class="st"><span>شبکه</span><span id="wifiSSID" class="s">---</span></div>
+    <div class="st"><span>IP محلی</span><span id="ip" class="s" dir="ltr">---</span></div>
+    <div class="st"><span>حالت شبکه</span><span id="wifiMode" class="s">---</span></div>
+    <div class="hint">تنظیمات Wi-Fi از راه دور در این صفحه تغییر داده نمی‌شود تا ارتباط دستگاه ناخواسته قطع نشود. تنظیم Wi-Fi را از صفحه محلی انجام دهید.</div>
+  </div>
+
+  <div class="f">ESP8266 SMART TEMPERATURE CONTROLLER</div>
+</div>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script>
+const MQTT_URL = 'wss://z0fef316.aka.us-east-1.emqxsl.com:8084/mqtt';
+const TOPIC_COMMAND = 'device001/cmd';
+const TOPIC_TELEMETRY = 'device001/telemetry';
+const TOPIC_STATUS = 'device001/status';
+
+let mqttClient = null;
+let currentSet = 25.0;
+let lastTelemetryAt = 0;
+let deviceOnline = false;
+let latestTelemetry = null;
+
+function setControlsEnabled(enabled) {
+  document.querySelectorAll('.cmd').forEach(el => el.disabled = !enabled);
+  document.getElementById('diff').disabled = !enabled;
+  document.getElementById('connectBtn').disabled = enabled;
+  document.getElementById('disconnectBtn').disabled = !enabled;
+}
+
+function setBadge(id, text, good) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'badge ' + (good ? 'on' : 'off');
+}
+
+function connectMQTT() {
+  const username = document.getElementById('mqttUser').value.trim();
+  const password = document.getElementById('mqttPass').value;
+  if (!username || !password) {
+    document.getElementById('mqttInfo').textContent = 'نام کاربری و رمز را وارد کنید.';
+    return;
+  }
+  if (typeof mqtt === 'undefined') {
+    document.getElementById('mqttInfo').textContent = 'کتابخانه MQTT بارگذاری نشد؛ اینترنت مرورگر را بررسی کنید.';
+    return;
+  }
+
+  if (mqttClient) {
+    try { mqttClient.end(true); } catch(e) {}
+  }
+
+  document.getElementById('mqttInfo').textContent = 'در حال اتصال امن به سرور...';
+  mqttClient = mqtt.connect(MQTT_URL, {
+    username: username,
+    password: password,
+    clientId: 'NIMO_WEB_' + Math.random().toString(16).slice(2, 10),
+    clean: true,
+    connectTimeout: 12000,
+    keepalive: 30,
+    reconnectPeriod: 2000,
+    resubscribe: true
+  });
+
+  mqttClient.on('connect', function() {
+    setBadge('broker', 'متصل', true);
+    document.getElementById('mqttInfo').textContent = 'اتصال به سرور برقرار شد؛ در انتظار اطلاعات دستگاه...';
+    mqttClient.subscribe([TOPIC_TELEMETRY, TOPIC_STATUS], {qos: 1});
+    sendPanelHeartbeat();
+    setControlsEnabled(false); // Wait for the first live telemetry before enabling controls.
+  });
+
+  mqttClient.on('reconnect', function() {
+    document.getElementById('mqttInfo').textContent = 'ارتباط قطع شده؛ تلاش مجدد...';
+    setBadge('broker', 'در حال اتصال', false);
+    setControlsEnabled(false);
+  });
+
+  mqttClient.on('close', function() {
+    setBadge('broker', 'قطع', false);
+    setControlsEnabled(false);
+  });
+
+  mqttClient.on('error', function(err) {
+    document.getElementById('mqttInfo').textContent = 'خطای اتصال؛ نام کاربری، رمز و دسترسی MQTT را بررسی کنید.';
+    setBadge('broker', 'خطا', false);
+    console.error(err);
+  });
+
+  mqttClient.on('message', function(topic, payload) {
+    const message = payload.toString();
+    if (topic === TOPIC_STATUS) {
+      deviceOnline = message.trim() === 'online';
+      updateConnectionBadges();
+      return;
+    }
+    if (topic === TOPIC_TELEMETRY) {
+      try {
+        latestTelemetry = JSON.parse(message);
+        lastTelemetryAt = Date.now();
+        deviceOnline = true;
+        updateUI(latestTelemetry);
+      } catch(e) {
+        console.warn('Invalid telemetry JSON', e);
+      }
+    }
+  });
+}
+
+function disconnectMQTT() {
+  if (mqttClient) {
+    mqttClient.end(true);
+    mqttClient = null;
+  }
+  deviceOnline = false;
+  setControlsEnabled(false);
+  setBadge('broker', 'قطع', false);
+  setBadge('connection', 'قطع', false);
+  document.getElementById('mqttInfo').textContent = 'اتصال پنل قطع شد.';
+}
+
+function sendPanelHeartbeat() {
+  if (mqttClient && mqttClient.connected) {
+    mqttClient.publish(TOPIC_COMMAND, 'watch=1', {qos: 1, retain: false});
+  }
+}
+
+function stopPanelHeartbeat() {
+  if (mqttClient && mqttClient.connected) {
+    mqttClient.publish(TOPIC_COMMAND, 'watch=0', {qos: 1, retain: false});
+  }
+}
+
+function publishCommand(command) {
+  if (!mqttClient || !mqttClient.connected) {
+    document.getElementById('error').textContent = 'ابتدا اتصال اینترنتی را برقرار کنید.';
+    return false;
+  }
+  mqttClient.publish(TOPIC_COMMAND, command, {qos: 1, retain: false}, function(err) {
+    if (err) document.getElementById('error').textContent = 'ارسال فرمان ناموفق بود.';
+    else document.getElementById('error').textContent = 'فرمان ارسال شد؛ در انتظار تأیید وضعیت دستگاه...';
+  });
+  return true;
+}
+
+function changeSet(delta) {
+  currentSet = Math.max(5, Math.min(40, currentSet + delta));
+  document.getElementById('setTemp').textContent = currentSet.toFixed(1) + '°C';
+  publishCommand('set=' + currentSet.toFixed(1));
+}
+
+function saveDiff() {
+  let value = parseFloat(document.getElementById('diff').value);
+  if (!Number.isFinite(value)) return;
+  value = Math.max(0.1, Math.min(5, value));
+  document.getElementById('diff').value = value.toFixed(1);
+  publishCommand('diff=' + value.toFixed(1));
+}
+
+function setMode(mode) {
+  publishCommand('mode=' + mode);
+}
+
+function updateUI(d) {
+  currentSet = Number(d.setTemp);
+  document.getElementById('temp').textContent =
+    d.temperature === null || d.temperature === undefined ? '--.-°C' : Number(d.temperature).toFixed(1) + '°C';
+  document.getElementById('setTemp').textContent = currentSet.toFixed(1) + '°C';
+  if (d.differential !== undefined) {
+    document.getElementById('diff').value = Number(d.differential).toFixed(1);
+  }
+  setBadge('fan', d.fan ? 'روشن' : 'خاموش', !!d.fan);
+  setBadge('sensor', d.sensorError ? 'خطا' : 'سالم', !d.sensorError);
+  document.getElementById('error').textContent = d.sensorError ? 'خطای سنسور - فن خاموش' : '';
+  document.getElementById('heat').className = d.mode === 2 ? 'heat sel cmd' : 'heat cmd';
+  document.getElementById('cool').className = d.mode === 1 ? 'cool sel cmd' : 'cool cmd';
+  document.getElementById('stop').className = d.mode === 0 ? 'stop sel cmd' : 'stop cmd';
+  document.getElementById('wifiSSID').textContent = d.wifiSSID || '---';
+  document.getElementById('ip').textContent = d.ip || '---';
+  let modeText = d.wifiMode === 1 ? 'Access Point' : 'مودم / Router';
+  if (d.wifiFallback) modeText += ' (اضطراری)';
+  document.getElementById('wifiMode').textContent = modeText;
+  updateConnectionBadges();
+}
+
+function updateConnectionBadges() {
+  const fresh = lastTelemetryAt && (Date.now() - lastTelemetryAt < 20000);
+  const online = !!fresh && deviceOnline;
+  setControlsEnabled(online && !!(mqttClient && mqttClient.connected));
+  setBadge('connection', online ? 'آنلاین' : 'آفلاین', online);
+  if (online) {
+    document.getElementById('mqttInfo').textContent = 'داده‌ها به‌روز هستند.';
+  } else if (mqttClient && mqttClient.connected) {
+    document.getElementById('mqttInfo').textContent = 'پنل به سرور وصل است؛ دستگاه هنوز داده جدیدی نفرستاده است.';
+  }
+}
+
+setInterval(function() {
+  if (lastTelemetryAt && Date.now() - lastTelemetryAt >= 20000) {
+    deviceOnline = false;
+    updateConnectionBadges();
+  }
+}, 2000);
+
+// QoS 1 heartbeat every 15 seconds. ESP lease is 60 seconds,
+// so a single delayed packet does not stop telemetry.
+setInterval(sendPanelHeartbeat, 15000);
+window.addEventListener('pagehide', stopPanelHeartbeat);
+window.addEventListener('beforeunload', stopPanelHeartbeat);
+
+setControlsEnabled(false);
+</script>
+</body>
+</html>
